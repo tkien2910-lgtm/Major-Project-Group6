@@ -1,0 +1,23 @@
+{
+  "Random Forest": {
+    "accuracy": 0.7203806502775575,
+    "precision_macro": 0.6471971606725397,
+    "recall_macro": 0.6448217674469808,
+    "f1_macro": 0.6443354965967446,
+    "f1_weighted": 0.7232035086375493
+  },
+  "Gradient Boosting": {
+    "accuracy": 0.7260904044409199,
+    "precision_macro": 0.6544955650355337,
+    "recall_macro": 0.6426124734143709,
+    "f1_macro": 0.6462650481053839,
+    "f1_weighted": 0.7237824551124328
+  },
+  "LSTM": {
+    "accuracy": 0.594131641554322,
+    "precision_macro": 0.4912023222737744,
+    "recall_macro": 0.5117694920300667,
+    "f1_macro": 0.49074225484024886,
+    "f1_weighted": 0.5889246010196111
+  }
+}

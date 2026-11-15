@@ -1,0 +1,9 @@
+,accuracy,accuracy,f1_macro,f1_macro
+,mean,std,mean,std
+model,,,,
+Baseline: lop da so,0.3829,0.0,0.0923,0.0
+Baseline: lop pho bien theo gio,0.4575,0.0045,0.2831,0.004
+Baseline: lop pho bien theo segment,0.5335,0.0026,0.3902,0.0062
+LSTM,0.5717,0.0089,0.4732,0.0099
+Gradient Boosting,0.5932,0.008,0.5014,0.0069
+Random Forest,0.5983,0.0116,0.507,0.0104
