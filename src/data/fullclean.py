@@ -20,16 +20,24 @@ LUU Y: 'period' trong train.csv la gio UTC (dinh un tac o 23-0h va 9-11h UTC = 6
 nen 'hour' / 'is_peak_hour' o day tinh theo UTC. Xem README muc "Van de da biet".
 """
 
+import sys
+from pathlib import Path
 import pandas as pd
 import numpy as np
 
-RANDOM_STATE = 40
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+from src.config import (
+    CONFIG, RAW_TRAIN, RAW_SEG_STATUS, PROCESSED_DATA, PROCESSED_META, ensure_dirs
+)
+
+ensure_dirs()
+RANDOM_STATE = CONFIG['random_state']
 
 # ============================================================
 # 1. DOC DU LIEU
 # ============================================================
-train = pd.read_csv('train.csv', parse_dates=['date'])
-seg_status = pd.read_csv('segment_status.csv', parse_dates=['updated_at'])
+train = pd.read_csv(RAW_TRAIN, parse_dates=['date'])
+seg_status = pd.read_csv(RAW_SEG_STATUS, parse_dates=['updated_at'])
 
 print(f"train.csv: {train.shape}")
 print(f"segment_status.csv: {seg_status.shape}")
@@ -166,9 +174,9 @@ print(f"Loai outlier theo 'length' (IQR): {before_n} -> {len(final_df)} dong")
 # 'vn_ts' = thoi diem da quy doi gio VN (dung cho error_analysis.py / ve bieu do theo gio dia phuong).
 meta_cols = [c for c in ['segment_id', 'street_name', 'street_type', 'date', 'period', 'utc_ts', 'vn_ts',
                           'lat_snode', 'long_snode', 'lat_enode', 'long_enode'] if c in df_encoded.columns]
-df_encoded.loc[final_df.index, meta_cols].to_csv('dataset_meta.csv', index=False)
+df_encoded.loc[final_df.index, meta_cols].to_csv(PROCESSED_META, index=False)
 
-final_df.to_csv('dataset_processed.csv', index=False)
-print(f"\nDa luu du lieu sach vao 'dataset_processed.csv' | shape = {final_df.shape}")
+final_df.to_csv(PROCESSED_DATA, index=False)
+print(f"\nDa luu du lieu sach vao '{PROCESSED_DATA}' | shape = {final_df.shape}")
 print("\nPhan bo nhan LOS:")
 print(final_df['LOS'].value_counts())

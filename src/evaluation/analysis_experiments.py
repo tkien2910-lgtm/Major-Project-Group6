@@ -21,6 +21,7 @@ Dac diem:
 Chay: python analysis_experiments.py [A B C D E F]   (mac dinh chay ca 6 phan)
 """
 import json, os, sys, time
+from pathlib import Path
 import numpy as np
 import pandas as pd
 from sklearn.ensemble import RandomForestClassifier, GradientBoostingClassifier
@@ -29,19 +30,26 @@ from sklearn.model_selection import train_test_split, StratifiedGroupKFold
 from sklearn.preprocessing import LabelEncoder
 from sklearn.utils.class_weight import compute_sample_weight
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+from src.config import (
+    CONFIG, PROCESSED_DATA, PROCESSED_META, BEST_PARAMS_JSON,
+    SPLIT_TEST_IDX, SPLIT_Y_TEST, PREDICTIONS_DIR, TABLES_DIR, ensure_dirs
+)
+
+ensure_dirs()
 FAST = os.environ.get('FAST') == '1'
-SEEDS = [40] if FAST else [40, 41, 42]
+SEEDS = [CONFIG['random_state']] if FAST else CONFIG['seeds']
 N_REPEATS = 2 if FAST else 3            # so lan hoan vi cho permutation importance
-DATE_FOLDS = 5
-DATE_CV_SEED = 40                        # phai trung voi DATE_CV_SEED trong lstm_model.py
+DATE_FOLDS = CONFIG['split']['date_cv_folds']
+DATE_CV_SEED = CONFIG['split']['date_cv_seed']
 PARTS = [a.upper() for a in sys.argv[1:]] or ['A', 'B', 'C', 'D', 'E', 'F']
 
-df = pd.read_csv('dataset_processed.csv')
-meta = pd.read_csv('dataset_meta.csv', parse_dates=['date', 'utc_ts'])
+df = pd.read_csv(PROCESSED_DATA)
+meta = pd.read_csv(PROCESSED_META, parse_dates=['date', 'utc_ts'])
 assert len(df) == len(meta)
 X = df.drop(columns=['LOS', 'segment_id'], errors='ignore')
 y = LabelEncoder().fit_transform(df['LOS'])
-bp = json.load(open('best_params.json'))['params']
+bp = json.load(open(BEST_PARAMS_JSON))['params']
 
 TIME = ['hour', 'weekday', 'is_weekend', 'is_peak_hour']
 HIST = [c for c in X.columns if c.startswith('hist_vel_')] + ['no_history_flag']
@@ -80,7 +88,7 @@ def split(seed):
 # A. ABLATION THEO NHOM DAC TRUNG (RF, 3 seed, cung tap test voi bang ket qua chinh)
 # =====================================================================
 if 'A' in PARTS:
-    path = 'ablation_runs.csv'
+    path = TABLES_DIR / 'ablation_runs.csv'
     done = load_or_empty(path, ['seed', 'config'])
     configs = {
         'Day du (25 dac trung)': list(X.columns),
@@ -119,7 +127,7 @@ if 'A' in PARTS:
 #    se "chia" importance cho nhau neu xao tron tung cot rieng le.
 # =====================================================================
 if 'B' in PARTS:
-    path = 'permutation_runs.csv'
+    path = TABLES_DIR / 'permutation_runs.csv'
     done = load_or_empty(path, ['model', 'seed'])
     rows = done.to_dict('records')
     rng = np.random.default_rng(0)
@@ -162,7 +170,7 @@ folds = list(StratifiedGroupKFold(n_splits=DATE_FOLDS, shuffle=True, random_stat
              .split(np.arange(len(y)), y, grp))
 
 if 'C' in PARTS:
-    path, fpath = 'date_cv_runs.csv', 'date_cv_folds.csv'
+    path, fpath = TABLES_DIR / 'date_cv_runs.csv', TABLES_DIR / 'date_cv_folds.csv'
     done = load_or_empty(path, ['fold', 'model'])
     rows = done.to_dict('records')
     frows = load_or_empty(fpath, ['fold']).to_dict('records')
@@ -201,16 +209,17 @@ if 'C' in PARTS:
 # =====================================================================
 # D. DO CHENH LECH GIUA CAC NGAY (dung ket qua RF seed 40 co san: y_pred_Random_Forest.npy)
 # =====================================================================
-if 'D' in PARTS and not all(os.path.exists(f) for f in ['test_idx.npy', 'y_test.npy', 'y_pred_Random_Forest.npy']):
-    print("[D] BO QUA: can test_idx.npy, y_test.npy, y_pred_Random_Forest.npy (chay model.py truoc)", flush=True)
+rf_pred_path = PREDICTIONS_DIR / 'y_pred_Random_Forest.npy'
+if 'D' in PARTS and not (SPLIT_TEST_IDX.exists() and SPLIT_Y_TEST.exists() and rf_pred_path.exists()):
+    print("[D] BO QUA: can test_idx.npy, y_test.npy, y_pred_Random_Forest.npy (chay src/models/model.py truoc)", flush=True)
 elif 'D' in PARTS:
-    te_idx = np.load('test_idx.npy')
-    y_te, p_te = np.load('y_test.npy'), np.load('y_pred_Random_Forest.npy')
+    te_idx = np.load(SPLIT_TEST_IDX)
+    y_te, p_te = np.load(SPLIT_Y_TEST), np.load(rf_pred_path)
     t = pd.DataFrame({'day': vn_day.iloc[te_idx].values, 'ok': (y_te == p_te), 'los': y_te})
     t['weekday'] = pd.to_datetime(t['day']).dt.dayofweek
     g = t.groupby('day').agg(weekday=('weekday', 'first'), n=('ok', 'size'),
                              accuracy=('ok', 'mean'), mean_los=('los', 'mean')).reset_index()
-    g.to_csv('per_date_accuracy.csv', index=False)
+    g.to_csv(TABLES_DIR / 'per_date_accuracy.csv', index=False)
     big = g[g['n'] >= 30]
     print(f"[D] {len(g)} ngay co mau test, {len(big)} ngay >=30 mau | accuracy theo ngay: "
           f"min={big['accuracy'].min():.2f} max={big['accuracy'].max():.2f} std={big['accuracy'].std():.3f}", flush=True)
@@ -222,7 +231,7 @@ elif 'D' in PARTS:
 # E. ABLATION TRONG CHE DO CHIA THEO NGAY (RF, cung 5 fold voi phan C)
 # =====================================================================
 if 'E' in PARTS:
-    path = 'date_ablation_runs.csv'
+    path = TABLES_DIR / 'date_ablation_runs.csv'
     done = load_or_empty(path, ['fold', 'config'])
     rows = done.to_dict('records')
     time_no_wd = [c for c in TIME if c not in ('weekday', 'is_weekend')]
@@ -252,7 +261,7 @@ if 'E' in PARTS:
 # =====================================================================
 if 'F' in PARTS:
     from sklearn.model_selection import GroupKFold
-    path = 'date_segprior_runs.csv'
+    path = TABLES_DIR / 'date_segprior_runs.csv'
     done = load_or_empty(path, ['fold'])
     rows = done.to_dict('records')
     seg = meta['segment_id'].values

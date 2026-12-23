@@ -1,140 +1,140 @@
 # Traffic Flow Prediction for Urban Transportation
 
-Du an mon Do an chuyen nganh — Du doan **Level of Service (LOS)** cho tung doan
-duong tai TP.HCM theo thoi gian, dua tren du lieu van toc thuc te (GPS probe data).
+Đồ án chuyên ngành (**Major-Project-Group6**) — Dự đoán **Level of Service (LOS)** cho từng đoạn đường tại TP.HCM theo thời gian dựa trên dữ liệu vận tốc thực tế (GPS probe data).
 
-## 1. Bai toan
+---
 
-- **Dau vao:** dac trung tinh cua doan duong (chieu dai, cap duong, loai duong,
-  van toc toi da) + dac trung thoi gian (gio, thu trong tuan, gio cao diem) +
-  dac trung thong ke van toc lich su cua doan duong do.
-- **Dau ra:** nhan phan loai **LOS (Level of Service)** gom 6 lop A → F
-  (A = luu thong tot nhat, F = tac nghen nghiem trong) — day la **bai toan
-  phan loai da lop (multi-class classification)**, khac voi du an truoc
-  (hoi quy du doan luong).
-- **Nguon du lieu:** 4 file CSV do nhom thu thap — `train.csv` (nhan LOS),
-  `segment_status.csv` (lich su van toc do duoc), `segments.csv`, `streets.csv`
-  (thong tin ha tang duong).
+## 1. Bài toán
 
-## 2. Cau truc thu muc
+- **Đầu vào:** đặc trưng tĩnh của đoạn đường (chiều dài, cấp đường, loại đường, vận tốc tối đa) + đặc trưng thời gian (giờ, thứ trong tuần, cuối tuần, giờ cao điểm theo giờ Việt Nam UTC+7) + đặc trưng vận tốc lịch sử (cho RF/GB) hoặc **chuỗi các lần đo vận tốc gần nhất** (cho LSTM).
+- **Đầu ra:** nhãn **LOS** gồm 6 lớp `A → F` (`A` = lưu thông tốt nhất, `F` = tắc nghẽn nghiêm trọng) — bài toán **phân loại đa lớp, mất cân bằng** (lớp `A` chiếm ~38%).
+- **Nguồn dữ liệu (`data/raw/`):** `train.csv` (nhãn LOS), `segment_status.csv` (lịch sử vận tốc), `segments.csv`, `streets.csv` (thông tin hạ tầng đường).
 
-```
-traffic_project/
-├── train.csv                    # du lieu goc: nhan LOS + thuoc tinh doan duong
-├── segment_status.csv           # du lieu goc: lich su van toc (GPS probe)
-├── segments.csv                 # du lieu goc: topology mang luoi duong (khong dung truc tiep)
-├── streets.csv                  # du lieu goc: tham chieu cap duong (khong dung truc tiep)
-│
-│  --- MODULE 1: TIEN XU LY (chia 3 giai doan tuan tu) ---
-├── 01_clean_train.py            # Nguoi A: xu ly train.csv → train_clean.csv
-├── train_clean.csv
-├── 02_clean_velocity.py         # Nguoi B: xu ly segment_status.csv → velocity_features.csv
-├── velocity_features.csv
-├── 03_merge_and_encode.py       # Nguoi C: ghep + encode → dataset_processed.csv
-├── dataset_processed.csv
-├── data_dictionary.txt
-│
-│  --- MODULE 2: MO HINH (chia theo thuat toan + 1 phan dung chung) ---
-├── data_split.py                # DUNG CHUNG: dam bao RF va GB dung CUNG 1 tap test
-├── model_rf.py                  # Nguoi A: huan luyen + danh gia Random Forest
-├── rf_results.json / y_pred_Random_Forest.npy / feature_importance.csv
-├── model_gb.py                  # Nguoi B: huan luyen + danh gia Gradient Boosting
-├── gb_results.json / y_pred_Gradient_Boosting.npy
-├── compare_models.py            # Nguoi C: gop ket qua 2 mo hinh → model_results.json
-├── model_results.json / class_names.json / y_test.npy
-│
-│  --- MODULE 3: BIEU DO (chia theo nhom bieu do, doc lap hoan toan) ---
-├── diagram_eda.py                # Nguoi A: los_distribution.png, traffic_by_time.png
-├── diagram_evaluation.py         # Nguoi B: confusion_matrices.png, model_comparison.png
-├── diagram_features.py           # Nguoi C: feature_importance.png, error_by_road_type.png
-│
+---
+
+## 2. Cấu trúc thư mục
+
+```text
+Major-Project-Group6/
+├── README.md                  # Tổng quan, kiến trúc, cách chạy nhanh (1 nguồn chính)
 ├── requirements.txt
-└── README.md
+├── .gitignore
+├── configs/
+│   └── config.json            # Cấu hình model, split, seed, paths
+├── docs/
+│   └── Bao_cao_do_an.docx     # Báo cáo kỹ thuật
+├── data/
+│   ├── raw/                   # segments.csv, streets.csv, segment_status.csv, train.csv
+│   ├── processed/             # dataset_processed.csv, dataset_meta.csv
+│   └── splits/                # test_idx.npy, y_test.npy
+├── src/
+│   ├── config.py              # Đọc configs/config.json và quản lý đường dẫn chung
+│   ├── data/                  # fullclean.py, check_pipeline.py
+│   ├── models/                # model.py, lstm_model.py, lstm_date_split.py, lstm_multiseed.py
+│   ├── evaluation/            # error_analysis.py, analysis_experiments.py, extra_experiments.py
+│   ├── visualization/         # analysis_figures.py, diagram.py, make_final_tables.py
+│   └── inference/             # predict_demo.py
+├── scripts/
+│   └── run_all.py             # Điều phối chạy các module trong src/
+├── artifacts/                 # Output sinh ra từ pipeline
+│   ├── checkpoints/           # lstm_best.pt (và rf.joblib nếu chạy --save)
+│   ├── predictions/           # y_pred_Random_Forest.npy, y_pred_Gradient_Boosting.npy, y_pred_LSTM.npy
+│   ├── tables/                # Các CSV tổng hợp, err_by_*.csv, best_params.json, class_names.json, model_results.json
+│   └── figures/               # Các file biểu đồ .png
+└── experiments_archive/       # Lưu trữ kết quả cũ để đối chiếu (baseline gốc, bản thành viên)
 ```
 
-**Thu tu chay bat buoc** (vi co phu thuoc giua cac buoc):
+---
+
+## 3. Cài đặt & chạy nhanh
+
+```bash
+pip install -r requirements.txt
+
+# Pipeline chính: fullclean -> model -> lstm_model -> error_analysis -> diagram -> check_pipeline
+python scripts/run_all.py
+
+# Thực nghiệm bổ sung: nhiều seed, chia theo segment/ngày, ablation, permutation, bảng cuối, hình
+python scripts/run_all.py extras
+
+# Chạy toàn bộ (chính + bổ sung)
+python scripts/run_all.py all
+
+# Chỉ chạy một số bước cụ thể
+python scripts/run_all.py fullclean model
+
+# Chạy thử nhanh (ghi vào thư mục tạm qua PROJECT_ROOT, không ghi đè kết quả thật)
+# PowerShell:
+$env:FAST="1"; python scripts/run_all.py all
+# Bash:
+FAST=1 python scripts/run_all.py all
+
+# Kiểm tra tự động pipeline (múi giờ, không rò rỉ dữ liệu, cùng tập test, nhất quán)
+python src/data/check_pipeline.py
+
+# Demo dự đoán trên mẫu tập test (thêm --save để lưu artifacts/checkpoints/rf.joblib)
+python src/inference/predict_demo.py
+python src/inference/predict_demo.py 20 7 --save
 ```
-01_clean_train.py → 02_clean_velocity.py → 03_merge_and_encode.py
-        → model_rf.py → model_gb.py → compare_models.py
-        → diagram_eda.py / diagram_evaluation.py / diagram_features.py (3 file nay chay thu tu nao cung duoc)
-```
 
-## 2b. Nguyen tac chia viec cho 3 thanh vien (A, B, C)
+> **Lưu ý:**
+> - Các bước LSTM (`lstm_model`, `lstm_multiseed`, `lstm_date_split`) cần `torch>=2.0`.
+> - Trên 1 CPU: pipeline chính mất ~30 phút (chủ yếu tuning `model.py`); `extras` mất ~1 giờ.
+> - Cấu hình seed, chế độ chia (`random` / `group`), số fold CV và siêu tham số LSTM nằm tại `configs/config.json`.
 
-| Module | Nguoi A | Nguoi B | Nguoi C | Phan dung chung bat buoc |
-|---|---|---|---|---|
-| Tien xu ly | Xu ly `train.csv` | Xu ly `segment_status.csv` (co xu ly leakage) | Ghep + encode + kiem tra chat luong | Thong nhat ten cot (`segment_id`, `date`) truoc khi code |
-| Mo hinh | Random Forest | Gradient Boosting | So sanh + tong hop ket qua | `data_split.py` — CA HAI PHAI dung chung file nay, khong tu viet lai train_test_split |
-| Bieu do | EDA (`diagram_eda.py`) | Danh gia mo hinh (`diagram_evaluation.py`) | Dac trung + phan tich loi (`diagram_features.py`) | Khong co — 3 file doc lap hoan toan |
+---
 
-**Vi sao khong the chia deu tuyet doi ve so dong code:** module Bieu do de chia deu nhat (moi nguoi so huu 2 bieu do doc lap); module Mo hinh can 1 phan dung chung nho (`data_split.py`) de dam bao cong bang khi so sanh; module Tien xu ly kho chia deu nhat vi cac buoc phu thuoc du lieu chat che. Nguoi C duoc giao it bieu do hon (2 thay vi tuong duong) nhung bu lai bang vai tro tich hop (`03_merge_and_encode.py`, `compare_models.py`) — tong khoi luong cong viec giua 3 nguoi tuong doi can bang.
+## 4. Phương pháp & các lỗi đã khắc phục
 
-## 2c. Vi sao chia 3 giai doan cho tien xu ly thay vi chia theo cot/theo file
-
-Tien xu ly KHONG chia deu theo cot duoc vi cac phep bien doi phu thuoc lan
-nhau (loai outlier lam thay doi so dong, one-hot phai chay tren toan bo cot
-cung luc...). Thay vao do, du lieu duoc chia theo **giai doan pipeline**,
-moi giai doan co "hop dong giao dien" (interface contract) ro rang ve cot
-dau vao/dau ra, cho phep 3 nguoi code song song ma khong xung dot:
-
-| Giai doan | Nguoi phu trach | Input | Output |
-|---|---|---|---|
-| 1. Xu ly train.csv | A | `train.csv` | `train_clean.csv` (co segment_id, date de GD2 join) |
-| 2. Xu ly segment_status.csv | B | `train_clean.csv` (chi lay segment_id, date) + `segment_status.csv` | `velocity_features.csv` |
-| 3. Ghep + encode | C | `train_clean.csv` + `velocity_features.csv` | `dataset_processed.csv` |
-
-## 2d. Sua loi Data Leakage (quan trong)
-
-Phien ban dau tien (fullclean.py cu, da bo) tinh trung binh/min/max van toc
-lich su bang **toan bo** lich su cua segment, bao gom ca cac ban ghi o
-**tuong lai** so voi ngay can du doan → gay leakage. Kiem tra thuc te: 100%
-cac cap (segment, ngay) bi anh huong.
-
-`02_clean_velocity.py` da sua: chi dung cac ban ghi van toc co
-`updated_at < date can du doan`. Ket qua: khoang 40% cac cap (segment, ngay)
-khong co lich su nao truoc do (cold-start), duoc danh dau bang cot
-`no_history_flag` va dien trung vi.
-
-**Anh huong toi ket qua:** sau khi sua loi, Accuracy giam tu ~0.72 xuong con
-**~0.61**. Day la con so dang tin cay hon, nen dung con so nay trong bao cao,
-kem giai thich ro trong phan "Han che" rang phien ban truoc bi leakage.
-
-## 3. Phuong phap
-
-| Buoc | Noi dung |
+| Hạng mục | Nội dung |
 |---|---|
-| Tien xu ly | Quy doi `period` → gio trong ngay; tinh thong ke van toc lich su (mean/std/min/max) tu `segment_status.csv` theo tung `segment_id`; dien gia tri thieu `max_velocity` theo trung vi cap duong; loai outlier `length` bang IQR; one-hot encode loai duong. |
-| Mo hinh | **Random Forest**, **Gradient Boosting** (theo goi y de tai). Su dung `class_weight='balanced'` cho RF de giam anh huong mat can bang du lieu (lop A chiem ~38%). |
-| Danh gia | Accuracy, Precision/Recall/F1 (macro & weighted), Confusion Matrix — phu hop vi day la bai toan da lop, khong can bang. |
+| **Xử lý múi giờ** | `period` trong `train.csv` là giờ UTC (đỉnh ùn tắc 23–0h và 9–11h UTC = 6–8h và 16–18h giờ VN). `fullclean.py` quy đổi `utc_ts -> vn_ts = utc_ts + 7h` để tự động xử lý rollover ngày/thứ (13,2% dòng có giờ UTC ≥ 17h). `hour`, `weekday`, `is_weekend`, `is_peak_hour` đều tính theo giờ VN. |
+| **Chống rò rỉ nhãn (data leakage)** | `hist_vel_*` chỉ dùng các bản ghi trong `segment_status.csv` có `updated_at < utc_ts` của chính dòng đó (nhân quả từng phút). Dòng không có lịch sử trước đó (~30%) được đánh dấu bằng `no_history_flag` và điền trung vị. |
+| **RF / GB** | Tuning bằng `RandomizedSearchCV` (tối ưu `f1_macro`, 3-fold CV trên tập train, `random_state=40`). RF dùng `class_weight='balanced'`; GB dùng `sample_weight='balanced'`. |
+| **LSTM (PyTorch)** | Với mỗi dòng, lấy tối đa `SEQ_LEN=10` lần đo vận tốc **trước** `utc_ts` (`causal_only=true`), mỗi bước `[vận tốc chuẩn hóa, log-dt, mask]`; LSTM 2 tầng kết hợp nhánh đặc trưng tĩnh (loại bỏ `hist_vel_*`) → MLP → 6 lớp, early stopping theo `F1-macro` trên validation. |
+| **Phân tích & trực quan hóa** | `error_analysis.py` đánh giá theo khung giờ, thứ, cấp/loại đường, tuyến đường và vị trí địa lý (Accuracy, MAE theo bậc LOS, tỉ lệ lỗi nặng ≥ 2 bậc, bias). `diagram.py` che các ô có < 30 mẫu trong heatmap `traffic_by_time.png` để tránh nhiễu cỡ mẫu nhỏ. |
 
-## 4. Ket qua hien tai (baseline, DA SUA LEAKAGE)
+---
 
-| Mo hinh | Accuracy | F1-macro |
-|---|---|---|
-| Random Forest | ~0.61 | ~0.51 |
-| Gradient Boosting | ~0.62 | ~0.50 |
+## 5. Kết quả chính
 
-So sanh voi ket qua truoc khi sua leakage (~0.72-0.73) de thay ro muc do
-anh huong cua loi phuong phap luan — nen dua ca 2 con so vao bao cao kem
-giai thich, the hien tu duy phan bien tot.
+### 5.1. Chạy chính — seed 40 (`artifacts/tables/model_results.json`, chia random)
 
-Ca hai mo hinh van du doan tot lop **A** (luu thong tot, chiem da so) nhung
-kho hon ro ret o cac lop giua **C/D/E** sau khi khong con "gian lan" bang
-thong tin tuong lai — day la ket qua thuc te hon, phan anh dung do kho cua
-bai toan.
+| Mô hình | Accuracy | Precision (macro) | Recall (macro) | F1-macro | F1-weighted |
+|---|---:|---:|---:|---:|---:|
+| **Random Forest** | **0.6116** | 0.5264 | 0.5295 | **0.5190** | 0.6164 |
+| Gradient Boosting | 0.6024 | 0.5104 | 0.5151 | 0.5094 | 0.6101 |
+| LSTM | 0.5784 | 0.4843 | 0.5002 | 0.4815 | 0.5791 |
 
-## 5. Doi chieu voi yeu cau cua giao vien (rubric)
+### 5.2. Tổng hợp 3 seed (40, 41, 42) — chia theo dòng (`artifacts/tables/final_results_3seeds_random.csv`)
 
-| Tieu chi (rubric) | Trang thai | Ghi chu |
-|---|---|---|
-| Problem definition (15%) | Da co | Xem muc 1 — can nhom viet lai thanh van de + muc tieu do luong ro rang trong bao cao |
-| Methodology (20%) | Dat baseline | Da co RF + GB; **con thieu LSTM** theo de xuat cua giao vien |
-| Implementation (20%) | Chay duoc, co ket qua | Pipeline chay end-to-end, tai tao duoc |
-| Results & analysis (20%) | Mot phan | Da co metric + confusion matrix; **can them so sanh/ban luan sau hon** (vi du: anh huong tung nhom dac trung, phan tich loi theo khung gio/loai duong) |
-| Report & documentation (10%) | Chua lam | Can viet bao cao ky thuat rieng (khong phai file README nay) |
-| Presentation (10%) | Chua lam | Can lam slide |
-| Individual contribution (5%) | Chua lam | Can phan cong & ghi nhan dong gop tung thanh vien |
+| Mô hình | Accuracy (mean ± std) | F1-macro (mean ± std) |
+|---|---:|---:|
+| Baseline: lớp đa số | 0.3829 ± 0.0000 | 0.0923 ± 0.0000 |
+| Baseline: lớp phổ biến theo giờ | 0.4575 ± 0.0045 | 0.2831 ± 0.0040 |
+| Baseline: lớp phổ biến theo segment | 0.5335 ± 0.0026 | 0.3902 ± 0.0062 |
+| LSTM | 0.5717 ± 0.0089 | 0.4732 ± 0.0099 |
+| Gradient Boosting | 0.5932 ± 0.0080 | 0.5014 ± 0.0069 |
+| **Random Forest** | **0.5983 ± 0.0116** | **0.5070 ± 0.0104** |
 
-## 6. Yeu cau moi truong
+### 5.3. So sánh theo cách chia dữ liệu (`artifacts/tables/final_results_all_splits.csv`)
 
-Xem `requirements.txt`.
+| Cách chia | Random Forest (Acc / F1-macro) | Gradient Boosting (Acc / F1-macro) | LSTM (Acc / F1-macro) | Baseline theo segment (Acc / F1-macro) |
+|---|---:|---:|---:|---:|
+| Theo dòng (`random`, 3 seed) | 0.5983 / 0.5070 | 0.5932 / 0.5014 | 0.5717 / 0.4732 | 0.5335 / 0.3902 |
+| Theo đoạn đường (`segment`, 3 seed) | 0.6013 / 0.5066 | 0.5926 / 0.4987 | — | 0.3770 / 0.0912 |
+| **Theo ngày (`date`, 5 fold)** | **0.4731 / 0.3061** | **0.4438 / 0.2880** | **0.4889 / 0.2965** | **0.5264 / 0.3311** |
+
+### 5.4. Nhận xét ngắn gọn
+
+- **Random Forest** dẫn đầu khi chia theo dòng/đoạn đường, nhưng chênh lệch với Gradient Boosting rất nhỏ (~0.5–1 điểm %).
+- **Chia theo dòng là cận trên:** khi kiểm tra tổng quát hóa sang **ngày chưa từng thấy** (5-fold `StratifiedGroupKFold` theo ngày VN), cả 3 mô hình đều không vượt baseline theo segment — cho thấy giới hạn chính nằm ở đặc trưng và độ thưa dữ liệu.
+- Kết quả cũ chưa sửa leakage/tuning (`baseline_goc_chua_tuning`, `lstm_ban_thanh_vien`, bản rerun seed 41/42 môi trường khác) được lưu trong `experiments_archive/` để tham khảo đối chiếu.
+
+---
+
+## 6. Ghi chú môi trường & tái lập
+
+- Đã thử nghiệm với Python 3.10+ (danh sách phiên bản thư viện cố định trong `requirements.txt`).
+- LSTM có thể lệch nhẹ chữ số cuối giữa các máy/môi trường PyTorch khác nhau (xem `experiments_archive/lstm_seed41_42_rerun_other_env.csv`).
+- Mọi bảng tổng hợp cuối cùng trong `artifacts/tables/` đều được sinh tự động từ `src/visualization/make_final_tables.py` (không gộp tay).

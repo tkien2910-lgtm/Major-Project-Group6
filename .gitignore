@@ -1,0 +1,11 @@
+__pycache__/
+*.pyc
+*.pyo
+models/
+smoke_*/
+*.log
+.DS_Store
+
+# Output sinh ra tu pipeline (bo comment dong duoi neu muon ignore toan bo artifacts/)
+# artifacts/
+artifacts/checkpoints/*.joblib

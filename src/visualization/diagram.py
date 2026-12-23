@@ -15,27 +15,37 @@ import pandas as pd
 import numpy as np
 import json
 import os
+import sys
+from pathlib import Path
 import matplotlib.pyplot as plt
 import seaborn as sns
 from sklearn.metrics import confusion_matrix
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+from src.config import (
+    PROCESSED_DATA, RAW_TRAIN, SPLIT_Y_TEST, CLASS_NAMES_JSON,
+    MODEL_RESULTS_JSON, FEATURE_IMPORTANCE_CSV, PREDICTIONS_DIR,
+    TABLES_DIR, FIGURES_DIR, ensure_dirs
+)
+
+ensure_dirs()
 plt.style.use('seaborn-v0_8-darkgrid')
 
 # ============================================================
 # 0. DOC DU LIEU
 # ============================================================
-df = pd.read_csv('dataset_processed.csv')
-train_raw = pd.read_csv('train.csv')
+df = pd.read_csv(PROCESSED_DATA)
+train_raw = pd.read_csv(RAW_TRAIN)
 
-y_test = np.load('y_test.npy')
-with open('class_names.json') as f:
+y_test = np.load(SPLIT_Y_TEST)
+with open(CLASS_NAMES_JSON) as f:
     class_names = json.load(f)
-with open('model_results.json') as f:
+with open(MODEL_RESULTS_JSON) as f:
     results = json.load(f)
 # Chi ve cac mo hinh vua co metric vua co file du doan (RF, GB, LSTM neu da chay lstm_model.py)
-model_names = [n for n in results if os.path.exists(f"y_pred_{n.replace(' ', '_')}.npy")]
-preds = {n: np.load(f"y_pred_{n.replace(' ', '_')}.npy") for n in model_names}
-feat_imp = pd.read_csv('feature_importance.csv', index_col=0)
+model_names = [n for n in results if (PREDICTIONS_DIR / f"y_pred_{n.replace(' ', '_')}.npy").exists()]
+preds = {n: np.load(PREDICTIONS_DIR / f"y_pred_{n.replace(' ', '_')}.npy") for n in model_names}
+feat_imp = pd.read_csv(FEATURE_IMPORTANCE_CSV, index_col=0)
 
 # ============================================================
 # 1. PHAN BO NHAN LOS
@@ -62,7 +72,7 @@ for p in axes[1].patches:
 
 plt.suptitle('Muc do mat can bang du lieu (Class Imbalance) cua nhan LOS', fontsize=15, fontweight='bold')
 plt.tight_layout()
-plt.savefig('los_distribution.png', dpi=300)
+plt.savefig(FIGURES_DIR / 'los_distribution.png', dpi=300)
 plt.close()
 
 # ============================================================
@@ -80,7 +90,7 @@ for ax, (name, y_pred) in zip(axes, preds.items()):
 
 plt.suptitle('Ma tran nham lan - Du doan Level of Service', fontsize=15, fontweight='bold')
 plt.tight_layout()
-plt.savefig('confusion_matrices.png', dpi=300)
+plt.savefig(FIGURES_DIR / 'confusion_matrices.png', dpi=300)
 plt.close()
 
 # ============================================================
@@ -95,7 +105,7 @@ for bar in bars:
 ax.set_title('Muc do quan trong cua dac trung (Random Forest)', fontsize=14, fontweight='bold')
 ax.set_xlabel('Feature Importance')
 plt.tight_layout()
-plt.savefig('feature_importance.png', dpi=300)
+plt.savefig(FIGURES_DIR / 'feature_importance.png', dpi=300)
 plt.close()
 
 # ============================================================
@@ -119,7 +129,7 @@ ax.set_ylabel('Diem so')
 ax.set_title('So sanh hieu suat: ' + ' vs '.join(model_names), fontsize=14, fontweight='bold')
 ax.legend()
 plt.tight_layout()
-plt.savefig('model_comparison.png', dpi=300)
+plt.savefig(FIGURES_DIR / 'model_comparison.png', dpi=300)
 plt.close()
 
 # ============================================================
@@ -156,14 +166,15 @@ ax.set_title(f'Muc do un tac trung binh theo Gio va Thu trong tuan (o xam = thie
 ax.set_xlabel('Gio trong ngay (gio VN, UTC+7)')
 ax.set_ylabel('Thu trong tuan')
 plt.tight_layout()
-plt.savefig('traffic_by_time.png', dpi=300)
+plt.savefig(FIGURES_DIR / 'traffic_by_time.png', dpi=300)
 plt.close()
 
 # ============================================================
 # 6. DUONG HOC CUA LSTM (neu da chay lstm_model.py)
 # ============================================================
-if os.path.exists('lstm_history.csv'):
-    hist = pd.read_csv('lstm_history.csv')
+lstm_hist_path = TABLES_DIR / 'lstm_history.csv'
+if lstm_hist_path.exists():
+    hist = pd.read_csv(lstm_hist_path)
     fig, ax = plt.subplots(1, 2, figsize=(13, 5))
     ax[0].plot(hist['epoch'], hist['train_loss'], marker='o', color='firebrick')
     ax[0].set_title('LSTM - Train loss', fontweight='bold'); ax[0].set_xlabel('Epoch'); ax[0].set_ylabel('Loss')
@@ -173,9 +184,9 @@ if os.path.exists('lstm_history.csv'):
     ax[1].axvline(hist.loc[best, 'epoch'], color='gray', ls='--', label=f"Best epoch = {int(hist.loc[best, 'epoch'])}")
     ax[1].set_title('LSTM - Validation', fontweight='bold'); ax[1].set_xlabel('Epoch'); ax[1].legend()
     plt.tight_layout()
-    plt.savefig('lstm_training_curve.png', dpi=300)
+    plt.savefig(FIGURES_DIR / 'lstm_training_curve.png', dpi=300)
     plt.close()
 
-print(f"Da luu bieu do cho cac mo hinh: {model_names} "
+print(f"Da luu bieu do vao {FIGURES_DIR} cho cac mo hinh: {model_names} "
       "(los_distribution, confusion_matrices, feature_importance, model_comparison, traffic_by_time"
-      + (", lstm_training_curve)" if os.path.exists('lstm_history.csv') else ")"))
+      + (", lstm_training_curve)" if lstm_hist_path.exists() else ")"))

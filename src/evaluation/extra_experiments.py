@@ -7,6 +7,7 @@ Ket qua: extra_results_runs.csv (tung lan chay) va extra_results_summary.csv (tr
 LSTM khong chay lai o day (can torch + nhieu thoi gian) -> xem muc ghi chu trong bao cao.
 """
 import json, os, time, sys
+from pathlib import Path
 import numpy as np, pandas as pd
 from sklearn.model_selection import train_test_split, GroupShuffleSplit
 from sklearn.ensemble import RandomForestClassifier, GradientBoostingClassifier
@@ -14,15 +15,19 @@ from sklearn.metrics import accuracy_score, f1_score
 from sklearn.preprocessing import LabelEncoder
 from sklearn.utils.class_weight import compute_sample_weight
 
-SEEDS = [40] if os.environ.get('FAST') == '1' else [40, 41, 42]   # FAST=1: chay thu nhanh
-df = pd.read_csv('dataset_processed.csv')
-meta = pd.read_csv('dataset_meta.csv')
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+from src.config import CONFIG, PROCESSED_DATA, PROCESSED_META, BEST_PARAMS_JSON, TABLES_DIR, ensure_dirs
+
+ensure_dirs()
+SEEDS = [CONFIG['random_state']] if os.environ.get('FAST') == '1' else CONFIG['seeds']
+df = pd.read_csv(PROCESSED_DATA)
+meta = pd.read_csv(PROCESSED_META)
 assert len(df) == len(meta)
 groups = meta['segment_id'].values
 X = df.drop(columns=['LOS', 'segment_id'], errors='ignore')
 y = LabelEncoder().fit_transform(df['LOS'])
 hour = df['hour'].values
-bp = json.load(open('best_params.json'))['params']
+bp = json.load(open(BEST_PARAMS_JSON))['params']
 
 def metrics(yt, yp):
     return dict(accuracy=accuracy_score(yt, yp),
@@ -61,9 +66,9 @@ for mode in ['random', 'group']:
         gb.fit(X.iloc[tr], ytr, sample_weight=compute_sample_weight('balanced', ytr))
         rows.append(dict(split=mode, seed=seed, model='Gradient Boosting', **metrics(yte, gb.predict(X.iloc[te]))))
         print(mode, seed, 'xong', round(time.time() - t0), 's', flush=True)
-        pd.DataFrame(rows).to_csv('extra_results_runs.csv', index=False)
+        pd.DataFrame(rows).to_csv(TABLES_DIR / 'extra_results_runs.csv', index=False)
 
 runs = pd.DataFrame(rows)
 g = runs.groupby(['split', 'model'])[['accuracy', 'f1_macro', 'mae_ordinal']].agg(['mean', 'std']).round(4)
-g.to_csv('extra_results_summary.csv')
+g.to_csv(TABLES_DIR / 'extra_results_summary.csv')
 print(g.to_string())

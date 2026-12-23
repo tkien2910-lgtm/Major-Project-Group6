@@ -21,11 +21,20 @@ Chi so cho moi nhom:
 
 import json
 import os
+import sys
+from pathlib import Path
 import numpy as np
 import pandas as pd
 import matplotlib.pyplot as plt
 import seaborn as sns
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+from src.config import (
+    PROCESSED_DATA, PROCESSED_META, SPLIT_TEST_IDX, SPLIT_Y_TEST,
+    CLASS_NAMES_JSON, BEST_PARAMS_JSON, PREDICTIONS_DIR, TABLES_DIR, FIGURES_DIR, ensure_dirs
+)
+
+ensure_dirs()
 plt.style.use('seaborn-v0_8-darkgrid')
 MIN_N = 30            # nhom co it hon MIN_N mau test thi bo qua (qua nhieu)
 MODELS = ['Random_Forest', 'Gradient_Boosting']
@@ -34,21 +43,22 @@ PRIMARY = 'Gradient_Boosting'   # mo hinh dung ve bieu do chinh
 # ============================================================
 # 0. GHEP DU LIEU TEST + METADATA + DU DOAN
 # ============================================================
-df = pd.read_csv('dataset_processed.csv')
-meta = pd.read_csv('dataset_meta.csv')
+df = pd.read_csv(PROCESSED_DATA)
+meta = pd.read_csv(PROCESSED_META)
 assert len(df) == len(meta), "dataset_meta.csv lech dong voi dataset_processed.csv -> chay lai fullclean.py"
 
-test_idx = np.load('test_idx.npy')
-y_test = np.load('y_test.npy')
-with open('class_names.json') as f:
+test_idx = np.load(SPLIT_TEST_IDX)
+y_test = np.load(SPLIT_Y_TEST)
+with open(CLASS_NAMES_JSON) as f:
     class_names = json.load(f)
 
 # Them LSTM neu cung tap test (chi dung khi model.py chay SPLIT_MODE='random')
 split_mode = 'random'
-if os.path.exists('best_params.json'):
-    with open('best_params.json') as f:
+if BEST_PARAMS_JSON.exists():
+    with open(BEST_PARAMS_JSON) as f:
         split_mode = json.load(f).get('split_mode', 'random')
-if split_mode == 'random' and os.path.exists('y_pred_LSTM.npy') and len(np.load('y_pred_LSTM.npy')) == len(y_test):
+lstm_pred_path = PREDICTIONS_DIR / 'y_pred_LSTM.npy'
+if split_mode == 'random' and lstm_pred_path.exists() and len(np.load(lstm_pred_path)) == len(y_test):
     MODELS.append('LSTM')
 print(f"Split mode: {split_mode} | Mo hinh phan tich: {MODELS}")
 
@@ -57,7 +67,7 @@ te = pd.concat([df.iloc[test_idx].reset_index(drop=True),
 te = te.loc[:, ~te.columns.duplicated()]
 te['y_true'] = y_test
 for m in MODELS:
-    te[f'pred_{m}'] = np.load(f'y_pred_{m}.npy')
+    te[f'pred_{m}'] = np.load(PREDICTIONS_DIR / f'y_pred_{m}.npy')
 
 # CAP NHAT: fullclean.py ban moi da tu quy doi 'hour'/'weekday' sang gio VN NGAY TU
 # BUOC TAO FEATURE (khong con la UTC nhu ban truoc) -> o day CHI can dung lai, KHONG
@@ -117,7 +127,7 @@ for key, col in groupings.items():
         parts.append(t if not parts else t.drop(columns='n'))
     tab = pd.concat(parts, axis=1)
     tables[key] = tab
-    tab.to_csv(f'err_by_{key}.csv')
+    tab.to_csv(TABLES_DIR / f'err_by_{key}.csv')
 
 # ============================================================
 # 2. IN TOM TAT RA MAN HINH
@@ -189,7 +199,7 @@ ax.set_title('Xu huong sai: >0 = doan un tac hon thuc te, <0 = nhe hon', fontwei
 
 plt.suptitle('PHAN TICH LOI THEO THOI GIAN', fontsize=16, fontweight='bold')
 plt.tight_layout()
-plt.savefig('error_by_time.png', dpi=300)
+plt.savefig(FIGURES_DIR / 'error_by_time.png', dpi=300)
 plt.close()
 
 # ============================================================
@@ -224,7 +234,7 @@ else:
 
 plt.suptitle('PHAN TICH LOI THEO KHU VUC / DOAN DUONG', fontsize=16, fontweight='bold')
 plt.tight_layout()
-plt.savefig('error_by_area.png', dpi=300)
+plt.savefig(FIGURES_DIR / 'error_by_area.png', dpi=300)
 plt.close()
 
 print("\nDa luu: error_by_time.png, error_by_area.png, err_by_*.csv")
@@ -256,10 +266,10 @@ if all(c in te.columns for c in geo_cols):
 
     ring_tab = g.groupby('ring', observed=True).agg(n=('correct', 'size'), accuracy=('correct', 'mean'),
                                                       severe_rate=('severe', 'mean'), bias=('err', 'mean'))
-    ring_tab.to_csv('err_by_ring.csv')
+    ring_tab.to_csv(TABLES_DIR / 'err_by_ring.csv')
     grid_tab = g.groupby(['cell_lat', 'cell_lon']).agg(n=('correct', 'size'), accuracy=('correct', 'mean'),
                                                         severe_rate=('severe', 'mean'), bias=('err', 'mean')).reset_index()
-    grid_tab.to_csv('err_by_grid.csv', index=False)
+    grid_tab.to_csv(TABLES_DIR / 'err_by_grid.csv', index=False)
 
     print("\n-- Theo khoang cach den trung tam --")
     print(ring_tab.round(3))
@@ -288,7 +298,7 @@ if all(c in te.columns for c in geo_cols):
     axes[2].set_title('Accuracy theo khoang cach den trung tam', fontweight='bold')
     plt.suptitle('PHAN TICH LOI THEO VI TRI DIA LY', fontsize=16, fontweight='bold')
     plt.tight_layout()
-    plt.savefig('error_by_geo.png', dpi=300)
+    plt.savefig(FIGURES_DIR / 'error_by_geo.png', dpi=300)
     plt.close()
     print("Da luu: error_by_geo.png, err_by_ring.csv, err_by_grid.csv")
 else:

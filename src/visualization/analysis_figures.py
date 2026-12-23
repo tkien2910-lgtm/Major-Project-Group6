@@ -8,6 +8,8 @@ Doc duoc ca khi ket qua moi chi co mot phan (chay thu FAST=1): bieu do nao thieu
 (Nhan bieu do khong dau, cung phong cach cac bieu do khac cua du an.)
 """
 import os
+import sys
+from pathlib import Path
 import numpy as np
 import pandas as pd
 import matplotlib
@@ -15,17 +17,23 @@ matplotlib.use('Agg')
 import matplotlib.pyplot as plt
 from scipy.stats import spearmanr
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+from src.config import TABLES_DIR, FIGURES_DIR, FEATURE_IMPORTANCE_CSV, ensure_dirs
+
+ensure_dirs()
 plt.style.use('seaborn-v0_8-darkgrid')
 made = []
 
 # ---------------------------------------------------------------- 1. ablation
-if os.path.exists('ablation_runs.csv'):
-    a = pd.read_csv('ablation_runs.csv')
+ablation_path = TABLES_DIR / 'ablation_runs.csv'
+date_ablation_path = TABLES_DIR / 'date_ablation_runs.csv'
+if ablation_path.exists():
+    a = pd.read_csv(ablation_path)
     g = a.groupby('config').agg(f1=('f1_macro', 'mean'), sd=('f1_macro', 'std'), n=('seed', 'size')).fillna(0)
     order = ['Day du (25 dac trung)', '- ha tang', '- thoi gian', '- lich su van toc',
              'Chi ha tang', 'Chi thoi gian', 'Chi lich su van toc', 'RF tham so mac dinh (chua tuning)']
     g = g.reindex([o for o in order if o in g.index])
-    has_date = os.path.exists('date_ablation_runs.csv')
+    has_date = date_ablation_path.exists()
     fig, axes = plt.subplots(1, 2 if has_date else 1, figsize=(17 if has_date else 10, 5.5), gridspec_kw={'width_ratios': [1.5, 1]} if has_date else None)
     axes = np.atleast_1d(axes)
     ax = axes[0]
@@ -39,7 +47,7 @@ if os.path.exists('ablation_runs.csv'):
     ax.set_xlim(0, 0.62); ax.set_xlabel('F1-macro (RF, trung binh +/- std qua 3 seed)')
     ax.set_title('(a) Chia theo dong: do = bo nhom, xanh duong = chi giu nhom', fontsize=11, fontweight='bold')
     if has_date:
-        dd = pd.read_csv('date_ablation_runs.csv')
+        dd = pd.read_csv(date_ablation_path)
         gd = dd.groupby('config').agg(f1=('f1_macro', 'mean'), sd=('f1_macro', 'std')).fillna(0)
         gd = gd.reindex([o for o in ['Day du (25 dac trung)', '- weekday, is_weekend', '- thoi gian (4)', '- lich su van toc'] if o in gd.index])
         y2 = np.arange(len(gd))[::-1]
@@ -50,11 +58,12 @@ if os.path.exists('ablation_runs.csv'):
         axes[1].set_xlim(0, 0.62); axes[1].set_xlabel(f'F1-macro (RF, trung binh +/- std qua {int(dd.fold.nunique())} fold)')
         axes[1].set_title('(b) Chia theo NGAY (ngay chua thay)', fontsize=11, fontweight='bold')
     plt.suptitle('Ablation theo nhom dac trung', fontsize=14, fontweight='bold')
-    plt.tight_layout(rect=[0, 0, 1, 0.95]); plt.savefig('ablation_f1.png', dpi=300); plt.close(); made.append('ablation_f1.png')
+    plt.tight_layout(rect=[0, 0, 1, 0.95]); plt.savefig(FIGURES_DIR / 'ablation_f1.png', dpi=300); plt.close(); made.append('ablation_f1.png')
 
 # ---------------------------------------------------------------- 2. permutation importance
-if os.path.exists('permutation_runs.csv'):
-    p = pd.read_csv('permutation_runs.csv')
+perm_path = TABLES_DIR / 'permutation_runs.csv'
+if perm_path.exists():
+    p = pd.read_csv(perm_path)
     rf = p[p.model == 'Random Forest']
     gb = p[p.model == 'Gradient Boosting']
     fig, axes = plt.subplots(1, 3, figsize=(19, 6))
@@ -72,7 +81,7 @@ if os.path.exists('permutation_runs.csv'):
     axes[1].barh(top.index, top['mean'], xerr=top['std'], color='steelblue', edgecolor='black', capsize=3)
     axes[1].set_title('(b) Top 12 dac trung (xao tron tung cot, RF)', fontweight='bold'); axes[1].set_xlabel('Giam F1-macro')
     # (c) doi chieu impurity vs permutation
-    imp = pd.read_csv('feature_importance.csv', index_col=0).iloc[:, 0]
+    imp = pd.read_csv(FEATURE_IMPORTANCE_CSV, index_col=0).iloc[:, 0]
     comp = pd.DataFrame({'perm': ft['mean'], 'impurity': imp}).dropna()
     rho = spearmanr(comp['perm'], comp['impurity'])[0]
     axes[2].scatter(comp['impurity'], comp['perm'], color='purple', s=45)
@@ -81,12 +90,13 @@ if os.path.exists('permutation_runs.csv'):
     axes[2].set_xlabel('Impurity importance (RF)'); axes[2].set_ylabel('Permutation importance (giam F1-macro)')
     axes[2].set_title(f'(c) Hai cach do co dong thuan? Spearman rho = {rho:.2f}', fontweight='bold')
     plt.suptitle('Permutation importance tren tap test (3 lan hoan vi moi dac trung)', fontsize=14, fontweight='bold')
-    plt.tight_layout(rect=[0, 0, 1, 0.95]); plt.savefig('permutation_importance.png', dpi=300); plt.close(); made.append('permutation_importance.png')
-    comp.assign(spearman=rho).to_csv('permutation_vs_impurity.csv')
+    plt.tight_layout(rect=[0, 0, 1, 0.95]); plt.savefig(FIGURES_DIR / 'permutation_importance.png', dpi=300); plt.close(); made.append('permutation_importance.png')
+    comp.assign(spearman=rho).to_csv(TABLES_DIR / 'permutation_vs_impurity.csv')
 
 # ---------------------------------------------------------------- 3. so sanh cach chia
-if os.path.exists('final_results_all_splits.csv'):
-    s = pd.read_csv('final_results_all_splits.csv')
+all_splits_path = TABLES_DIR / 'final_results_all_splits.csv'
+if all_splits_path.exists():
+    s = pd.read_csv(all_splits_path)
     models = [m for m in ['Random Forest', 'Gradient Boosting', 'LSTM', 'Baseline: lop pho bien theo segment'] if m in set(s.model)]
     splits = [x for x in ['random (theo dong)', 'segment (doan duong chua thay)', 'date (ngay chua thay, 5 fold)'] if x in set(s.split)]
     short = {'random (theo dong)': 'Theo dong', 'segment (doan duong chua thay)': 'Theo doan duong', 'date (ngay chua thay, 5 fold)': 'Theo ngay'}
@@ -102,11 +112,12 @@ if os.path.exists('final_results_all_splits.csv'):
         ax.set_xticks(range(len(splits))); ax.set_xticklabels([short[x] for x in splits]); ax.set_ylabel(title); ax.set_title(title, fontweight='bold')
     axes[0].legend(fontsize=8)
     plt.suptitle('Ket qua theo cach chia du lieu (thanh sai so = std qua seed hoac fold)', fontsize=14, fontweight='bold')
-    plt.tight_layout(rect=[0, 0, 1, 0.95]); plt.savefig('split_comparison.png', dpi=300); plt.close(); made.append('split_comparison.png')
+    plt.tight_layout(rect=[0, 0, 1, 0.95]); plt.savefig(FIGURES_DIR / 'split_comparison.png', dpi=300); plt.close(); made.append('split_comparison.png')
 
 # ---------------------------------------------------------------- 4. do chenh lech giua cac ngay
-if os.path.exists('per_date_accuracy.csv'):
-    d = pd.read_csv('per_date_accuracy.csv'); d = d[d['n'] >= 30]
+per_date_path = TABLES_DIR / 'per_date_accuracy.csv'
+if per_date_path.exists():
+    d = pd.read_csv(per_date_path); d = d[d['n'] >= 30]
     lab = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN']
     rng = np.random.default_rng(1)
     fig, ax = plt.subplots(figsize=(10, 5.5))
@@ -118,6 +129,6 @@ if os.path.exists('per_date_accuracy.csv'):
     ax.set_xticks(range(7)); ax.set_xticklabels(lab); ax.set_ylim(0, 1.05); ax.set_xlim(-0.5, 6.9)
     ax.set_ylabel('Accuracy cua tung ngay (RF, seed 40)'); ax.legend(loc='lower right')
     ax.set_title('Accuracy theo tung NGAY (cham tron, kich thuoc ~ so mau test; chi ngay >= 30 mau)', fontsize=12, fontweight='bold')
-    plt.tight_layout(); plt.savefig('per_date_accuracy.png', dpi=300); plt.close(); made.append('per_date_accuracy.png')
+    plt.tight_layout(); plt.savefig(FIGURES_DIR / 'per_date_accuracy.png', dpi=300); plt.close(); made.append('per_date_accuracy.png')
 
 print("Da ve:", made if made else "khong co bieu do nao (chua co ket qua thuc nghiem)")
