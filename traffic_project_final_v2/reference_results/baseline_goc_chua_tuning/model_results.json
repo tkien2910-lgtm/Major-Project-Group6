@@ -1,0 +1,16 @@
+{
+  "Random Forest": {
+    "accuracy": 0.7203806502775575,
+    "precision_macro": 0.6471971606725397,
+    "recall_macro": 0.6448217674469808,
+    "f1_macro": 0.6443354965967446,
+    "f1_weighted": 0.7232035086375493
+  },
+  "Gradient Boosting": {
+    "accuracy": 0.7262490087232355,
+    "precision_macro": 0.6546965683575557,
+    "recall_macro": 0.6428361870609033,
+    "f1_macro": 0.6464776468970416,
+    "f1_weighted": 0.7239863031134411
+  }
+}

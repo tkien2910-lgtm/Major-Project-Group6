@@ -1,0 +1,10 @@
+LSTM Implementation Result
+
+Accuracy: 59.41%
+Precision (Macro): 49.12%
+Recall (Macro): 51.18%
+F1-score (Macro): 49.07%
+F1-score (Weighted): 58.89%
+
+Best validation Macro F1: 49.99%
+Early stopping: Epoch 36

@@ -1,0 +1,18 @@
+split,model,n,acc_mean,acc_std,f1_mean,f1_std
+"date (ngay chua thay, 5 fold)",Baseline: lop da so,5,0.41258,0.122491,0.095753,0.023156
+"date (ngay chua thay, 5 fold)",Baseline: lop pho bien theo gio,5,0.357326,0.123027,0.129851,0.041791
+"date (ngay chua thay, 5 fold)",Baseline: lop pho bien theo segment,5,0.526385,0.178227,0.331148,0.100028
+"date (ngay chua thay, 5 fold)",Gradient Boosting,5,0.443828,0.078995,0.288021,0.015556
+"date (ngay chua thay, 5 fold)",LSTM,5,0.488853,0.110489,0.296478,0.050789
+"date (ngay chua thay, 5 fold)",Random Forest,5,0.473108,0.103718,0.306065,0.040881
+random (theo dong),Baseline: lop da so,3,0.382871,0.0,0.092289,0.0
+random (theo dong),Baseline: lop pho bien theo gio,3,0.45752,0.004487,0.283052,0.003959
+random (theo dong),Baseline: lop pho bien theo segment,3,0.533545,0.002596,0.390234,0.00617
+random (theo dong),Gradient Boosting,3,0.59318,0.008006,0.501352,0.006945
+random (theo dong),LSTM,3,0.5717,0.008901,0.4732,0.009861
+random (theo dong),Random Forest,3,0.598255,0.011646,0.507041,0.010387
+segment (doan duong chua thay),Baseline: lop da so,3,0.377009,0.022868,0.091218,0.00402
+segment (doan duong chua thay),Baseline: lop pho bien theo gio,3,0.451361,0.017278,0.279766,0.013095
+segment (doan duong chua thay),Baseline: lop pho bien theo segment,3,0.377009,0.022868,0.091218,0.00402
+segment (doan duong chua thay),Gradient Boosting,3,0.592626,0.01445,0.498716,0.013539
+segment (doan duong chua thay),Random Forest,3,0.601265,0.01044,0.506588,0.011951

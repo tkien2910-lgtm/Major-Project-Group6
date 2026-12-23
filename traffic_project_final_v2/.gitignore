@@ -1,0 +1,6 @@
+__pycache__/
+*.pyc
+models/
+smoke_*/
+*.log
+.DS_Store

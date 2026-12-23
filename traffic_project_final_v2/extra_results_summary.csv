@@ -1,0 +1,13 @@
+,,accuracy,accuracy,f1_macro,f1_macro,mae_ordinal,mae_ordinal
+,,mean,std,mean,std,mean,std
+split,model,,,,,,
+group,Baseline: lop da so,0.377,0.0229,0.0912,0.004,1.8072,0.0535
+group,Baseline: lop pho bien theo gio,0.4514,0.0173,0.2798,0.0131,1.3218,0.0237
+group,Baseline: lop pho bien theo segment,0.377,0.0229,0.0912,0.004,1.8072,0.0535
+group,Gradient Boosting,0.5926,0.0144,0.4987,0.0135,0.8646,0.0339
+group,Random Forest,0.6013,0.0104,0.5066,0.012,0.8788,0.0343
+random,Baseline: lop da so,0.3829,0.0,0.0923,0.0,1.8205,0.0
+random,Baseline: lop pho bien theo gio,0.4575,0.0045,0.2831,0.004,1.3308,0.0157
+random,Baseline: lop pho bien theo segment,0.5335,0.0026,0.3902,0.0062,1.0957,0.0109
+random,Gradient Boosting,0.5932,0.008,0.5014,0.0069,0.879,0.0282
+random,Random Forest,0.5983,0.0116,0.507,0.0104,0.9029,0.0297
